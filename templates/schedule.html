@@ -17,7 +17,7 @@
       <tr class="schedule-row {% if s.slot_date == today %}today{% elif s.slot_date > today %}{% if loop.first or slots[loop.index0 - 1].slot_date < today %}next{% endif %}{% endif %}">
         <td>{{ s.slot_date.strftime('%Y-%m-%d') }}</td>
         <td>{{ s.time_start }} - {{ s.time_end }}</td>
-        <td>{{ s.session_name }}</td>
+        <td>{{ s.session_name | mn_session }}</td>
         <td>{% if not s.is_demo_day %}{{ s.booked_count }}/{{ s.capacity }}{% else %}Бүгд{% endif %}</td>
       </tr>
       {% endfor %}

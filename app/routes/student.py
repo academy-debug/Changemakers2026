@@ -159,8 +159,8 @@ def get_steps(team):
         {"num": 7, "name": "Хэрэгжүүлэх", "done": False,
          "desc": "AI шийдлээ бүтээж, долоо хоног бүр явцаа бичиж тэмдэглэ",
          "progress": team.task_progress},
-        {"num": 8, "name": "Rehearsal өдөр сонгох", "done": team.slot_confirmed_at is not None,
-         "desc": "Demo Day-ээс өмнө зөвлөгөө авах өдрөө сонго — 5-6 баг, нэг баг ~10 мин"},
+        {"num": 8, "name": "Танилцуулгын өдөр сонгох", "done": team.slot_confirmed_at is not None,
+         "desc": "Demo Day-ээс өмнө төслөө танилцуулж, үнэлгээ ба санал зөвлөмж авах өдрөө сонго"},
         {"num": 9, "name": "Demo Day", "done": False,
          "desc": "2026.12.26 — Шилдэг 10 багийн танилцуулга, хаалтын арга хэмжээ", "info_only": True},
     ]

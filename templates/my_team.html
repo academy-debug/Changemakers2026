@@ -14,6 +14,37 @@
   {% endif %}
 </div>
 
+<!-- Progress summary -->
+<div class="progress-summary">
+  <div class="progress-summary-left">
+    <div class="progress-circle" data-step="{{ team.current_step }}">
+      <svg viewBox="0 0 36 36">
+        <path class="circle-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+        <path class="circle-fill" stroke-dasharray="{{ ((team.current_step - 1) / 8 * 100)|round }}, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+      </svg>
+      <span class="progress-circle-text">{{ team.current_step }}/9</span>
+    </div>
+    <div>
+      <div class="progress-summary-label">Одоогийн алхам</div>
+      <div class="progress-summary-value">{{ steps[team.current_step - 1].name if team.current_step <= steps|length else 'Дууссан' }}</div>
+    </div>
+  </div>
+  <div class="progress-summary-stats">
+    <div class="progress-stat">
+      <span class="progress-stat-num">{{ team.members|length }}</span>
+      <span class="progress-stat-label">Гишүүн</span>
+    </div>
+    <div class="progress-stat">
+      <span class="progress-stat-num">{{ team.task_progress }}%</span>
+      <span class="progress-stat-label">Ажлын явц</span>
+    </div>
+    <div class="progress-stat">
+      <span class="progress-stat-num">{% if team.slot %}{{ team.slot.slot_date.strftime('%m/%d') }}{% else %}—{% endif %}</span>
+      <span class="progress-stat-label">Танилцуулга</span>
+    </div>
+  </div>
+</div>
+
 <!-- Members -->
 <div class="card">
   <div class="card-header">Багийн гишүүд</div>
@@ -386,7 +417,7 @@
     </div>
     {% endif %}
 
-    <!-- Step 8: Presentation + Rehearsal -->
+    <!-- Step 8: Presentation + Танилцуулга -->
     {% if s.num == 8 %}
     <div class="step-panel" id="panel-8" {% if team.current_step == 8 %}style="display:block"{% endif %}>
       {% if team.leader_id and not is_leader %}
@@ -427,18 +458,18 @@
         </div>
         {% endif %}
 
-        <!-- Rehearsal day selection -->
+        <!-- Танилцуулгын өдөр сонгох -->
         <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--color-border);">
-          <div style="font-size: 0.8rem; font-weight: 600; color: var(--color-text-light); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 10px;">Rehearsal өдөр сонгох</div>
+          <div style="font-size: 0.8rem; font-weight: 600; color: var(--color-text-light); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 10px;">Танилцуулгын өдөр сонгох</div>
           <div class="info-box">
-            Demo Day (12/26)-ээс өмнө зөвлөгөө авах зорилгоор төслөө танилцуулна. Өдөр бүр <strong>5–6 баг</strong>, нэг баг <strong>~10 мин</strong> (7 мин танилцуулга + 3 мин асуулт хариулт).
+            Demo Day (12/26)-ээс өмнө төслөө танилцуулж, үнэлгээ ба санал зөвлөмж авна. Өдөр бүр <strong>5–6 баг</strong>, нэг баг <strong>~10 мин</strong> (7 мин танилцуулга + 3 мин асуулт хариулт).
           </div>
 
           {% if team.slot %}
           <div class="slot-card selected" style="margin-top: 10px;">
             <div class="slot-info">
               <div class="slot-date">{{ team.slot.slot_date.strftime('%Y-%m-%d') }} ({{ team.slot.time_start }}–{{ team.slot.time_end }})</div>
-              <div class="slot-session">{{ team.slot.session_name }}</div>
+              <div class="slot-session">{{ team.slot.session_name | mn_session }}</div>
             </div>
             <span style="color: var(--color-success); font-weight: 600; font-size: 0.85rem;">Баталгаажсан</span>
           </div>
@@ -446,12 +477,12 @@
             <button type="submit" class="btn btn-outline btn-sm">Өдрөө солих</button>
           </form>
           {% else %}
-          <p style="font-size: 0.85rem; margin: 10px 0; font-weight: 500;">Rehearsal өдрөө сонгоно уу:</p>
+          <p style="font-size: 0.85rem; margin: 10px 0; font-weight: 500;">Танилцуулгын өдрөө сонгоно уу:</p>
           {% for slot in available_slots %}
           <div class="slot-card {% if slot.is_full %}full{% endif %}">
             <div class="slot-info">
               <div class="slot-date">{{ slot.slot_date.strftime('%Y-%m-%d') }} ({{ slot.time_start }}–{{ slot.time_end }})</div>
-              <div class="slot-session">{{ slot.session_name }}</div>
+              <div class="slot-session">{{ slot.session_name | mn_session }}</div>
             </div>
             <div class="slot-capacity">{{ slot.booked_count }}/{{ slot.capacity }} баг</div>
             {% if not slot.is_full %}
@@ -481,7 +512,7 @@
         <div id="countdown"></div>
       </div>
       <div class="info-box" style="text-align: left; margin-top: 14px;">
-        Rehearsal танилцуулгуудыг үнэлсний дараа хамгийн сонирхолтой, асуудлаа бодитоор шийдсэн, бусад багуудад туршлагаа хуваалцмаар <strong>оюутны 5 баг</strong> болон <strong>мэргэжилтний 5 баг</strong> — нийт <strong>10 баг</strong> Demo Day хаалтын арга хэмжээн дээр танилцуулга хийнэ.
+        Танилцуулгуудыг үнэлсний дараа хамгийн сонирхолтой, асуудлаа бодитоор шийдсэн, бусад багуудад туршлагаа хуваалцмаар <strong>оюутны 5 баг</strong> болон <strong>мэргэжилтний 5 баг</strong> — нийт <strong>10 баг</strong> Demo Day хаалтын арга хэмжээн дээр танилцуулга хийнэ.
       </div>
     </div>
     {% endif %}

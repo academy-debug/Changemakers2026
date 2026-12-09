@@ -53,43 +53,26 @@ async def admin_dashboard(request: Request, db: Session = Depends(get_db)):
 
     track_filter = request.query_params.get("track", "")
     step_filter = request.query_params.get("step", "")
+    slot_filter = request.query_params.get("slot", "")
 
-    query = db.query(Team).options(
+    all_teams = db.query(Team).options(
         joinedload(Team.members),
         joinedload(Team.leader),
         joinedload(Team.tasks),
         joinedload(Team.slot),
         joinedload(Team.weekly_updates),
-    )
-    if track_filter:
-        try:
-            query = query.filter(Team.track == TrackEnum(track_filter))
-        except ValueError:
-            pass
-
-    teams = query.order_by(Team.track, Team.number).all()
-
-    if step_filter:
-        try:
-            step_num = int(step_filter)
-            teams = [t for t in teams if t.current_step == step_num]
-        except ValueError:
-            pass
+    ).order_by(Team.track, Team.number).all()
 
     total_learners = db.query(Learner).count()
     logged_in_count = db.query(Learner).filter(Learner.last_login_at.isnot(None)).count()
-
-    step_counts = {}
-    for t in teams:
-        s = t.current_step
-        step_counts[s] = step_counts.get(s, 0) + 1
+    total_teams = len(all_teams)
 
     slots = db.query(PresentationSlot).order_by(PresentationSlot.track, PresentationSlot.slot_date).all()
 
     three_days_ago = datetime.utcnow() - timedelta(days=3)
 
-    alerts = []
-    for t in teams:
+    alert_map = {}
+    for t in all_teams:
         t_alerts = []
         if t.last_activity and t.last_activity < three_days_ago:
             t_alerts.append("inactive")
@@ -99,25 +82,65 @@ async def admin_dashboard(request: Request, db: Session = Depends(get_db)):
             t_alerts.append("no_project")
         if not t.slot_id and t.current_step >= 8:
             t_alerts.append("no_slot")
-        alerts.append((t.id, t_alerts))
-    alert_map = dict(alerts)
+        if not t.topic and t.current_step >= 1:
+            t_alerts.append("no_topic")
+        alert_map[t.id] = t_alerts
 
     import_status = {}
+    track_stats = {}
     for tr in TrackEnum:
-        count = db.query(Learner).filter(Learner.track == tr).count()
+        lcount = db.query(Learner).filter(Learner.track == tr).count()
+        lcount_logged = db.query(Learner).filter(
+            Learner.track == tr, Learner.last_login_at.isnot(None)
+        ).count()
         team_count = db.query(Team).filter(Team.track == tr).count()
-        import_status[tr.value] = {"learners": count, "teams": team_count}
+        import_status[tr.value] = {"learners": lcount, "teams": team_count}
+
+        tr_teams = [t for t in all_teams if t.track == tr]
+
+        filtered = tr_teams
+        if step_filter:
+            try:
+                step_num = int(step_filter)
+                filtered = [t for t in filtered if t.current_step == step_num]
+            except ValueError:
+                pass
+        if slot_filter:
+            if slot_filter == "none":
+                filtered = [t for t in filtered if not t.slot_id]
+            else:
+                try:
+                    sid = int(slot_filter)
+                    filtered = [t for t in filtered if t.slot_id == sid]
+                except ValueError:
+                    pass
+
+        filtered.sort(key=lambda t: (t.current_step, t.task_progress), reverse=True)
+        sc = {}
+        for t in tr_teams:
+            s = t.current_step
+            sc[s] = sc.get(s, 0) + 1
+        track_stats[tr.value] = {
+            "learners": lcount,
+            "logged": lcount_logged,
+            "teams": len(tr_teams),
+            "step_counts": sc,
+            "team_list": filtered,
+            "slots": [s for s in slots if s.track == tr],
+        }
 
     return request.app.state.templates.TemplateResponse("admin/dashboard.html", {
         "request": request,
-        "teams": teams,
+        "teams": all_teams,
         "total_learners": total_learners,
         "logged_in_count": logged_in_count,
-        "step_counts": step_counts,
+        "total_teams": total_teams,
+        "track_stats": track_stats,
         "slots": slots,
         "alert_map": alert_map,
         "track_filter": track_filter,
         "step_filter": step_filter,
+        "slot_filter": slot_filter,
         "import_status": import_status,
     })
 

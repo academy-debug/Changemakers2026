@@ -43,6 +43,23 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="stat
 
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 templates.env.globals["now"] = datetime.utcnow
+
+
+import re as _re
+
+def _mn_session_name(val):
+    if not val:
+        return val
+    s = str(val)
+    s = _re.sub(
+        r"rehearsal:\s*dry-run presentations(?:\s*and feedback)?",
+        "төслийн танилцуулга, үнэлгээ ба санал зөвлөмж",
+        s, flags=_re.IGNORECASE,
+    )
+    s = _re.sub(r"rehearsal", "танилцуулга", s, flags=_re.IGNORECASE)
+    return s
+
+templates.env.filters["mn_session"] = _mn_session_name
 app.state.templates = templates
 
 from app.routes.student import router as student_router

@@ -5,8 +5,8 @@
 {% block content %}
 <h1 style="font-size: 1.3rem; margin-bottom: 16px; color: var(--color-primary);">Хяналтын самбар</h1>
 
-<!-- Stats -->
-<div class="stat-grid">
+<!-- Overall Stats -->
+<div class="stat-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 20px;">
   <div class="stat-card">
     <div class="stat-value">{{ total_learners }}</div>
     <div class="stat-label">Нийт суралцагч</div>
@@ -16,33 +16,9 @@
     <div class="stat-label">Нэвтэрсэн</div>
   </div>
   <div class="stat-card">
-    <div class="stat-value">{{ teams|length }}</div>
+    <div class="stat-value">{{ total_teams }}</div>
     <div class="stat-label">Нийт баг</div>
   </div>
-  {% for step_num in range(1, 10) %}
-  <div class="stat-card">
-    <div class="stat-value">{{ step_counts.get(step_num, 0) }}</div>
-    <div class="stat-label">Алхам {{ step_num }}</div>
-  </div>
-  {% endfor %}
-</div>
-
-<!-- Slot fill -->
-<div class="card" style="margin-bottom: 16px;">
-  <div class="card-header">Танилцуулгын слотын дүүргэлт</div>
-  {% for s in slots %}
-  <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 6px; font-size: 0.85rem;">
-    <span style="min-width: 150px;">{{ s.track.value }} · {{ s.slot_date }} · {{ s.session_name }}</span>
-    <div class="progress-bar" style="flex: 1;">
-      <div class="fill" style="width: {{ (s.booked_count / s.capacity * 100) if s.capacity else 0 }}%"></div>
-    </div>
-    <span>{{ s.booked_count }}/{{ s.capacity }}</span>
-    <form method="post" action="/admin/slot/{{ s.id }}/capacity" style="display:flex; gap: 4px;">
-      <input type="number" name="capacity" value="{{ s.capacity }}" style="width: 50px; font-size: 0.8rem; padding: 2px 4px;">
-      <button type="submit" class="btn btn-sm btn-outline" style="padding: 2px 6px; min-height: 24px;">Шинэчлэх</button>
-    </form>
-  </div>
-  {% endfor %}
 </div>
 
 <!-- Announcement -->
@@ -57,7 +33,6 @@
 <!-- Import -->
 <div class="card" style="margin-bottom: 16px;">
   <div class="card-header">Excel импорт</div>
-
   <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
     {% for track_key, info in import_status.items() %}
     <div style="padding: 8px 14px; border-radius: 8px; font-size: 0.85rem;
@@ -72,7 +47,6 @@
     </div>
     {% endfor %}
   </div>
-
   <form method="post" action="/admin/import" enctype="multipart/form-data" style="display:flex; gap: 8px; align-items: flex-end; flex-wrap: wrap;">
     <div class="form-group" style="margin-bottom: 0;">
       <label>Файл</label>
@@ -115,71 +89,158 @@
   </div>
 </div>
 
-<!-- Filters -->
-<div class="filter-bar">
-  <form method="get" action="/admin" style="display:flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-    <select name="track">
-      <option value="">Бүх урсгал</option>
-      <option value="professionals" {% if track_filter == 'professionals' %}selected{% endif %}>Мэргэжилтнүүд</option>
-      <option value="students" {% if track_filter == 'students' %}selected{% endif %}>Оюутнууд</option>
-    </select>
-    <select name="step">
-      <option value="">Бүх алхам</option>
-      {% for i in range(1, 10) %}
-      <option value="{{ i }}" {% if step_filter == i|string %}selected{% endif %}>Алхам {{ i }}</option>
-      {% endfor %}
-    </select>
-    <button type="submit" class="btn btn-primary btn-sm">Шүүх</button>
-    <a href="/admin" class="btn btn-outline btn-sm">Арилгах</a>
-  </form>
-  <a href="/admin/never-logged" class="btn btn-outline btn-sm" style="margin-left: auto;">Нэвтрээгүй суралцагчид</a>
+<!-- Track tabs -->
+<div class="track-tabs" style="display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 2px solid var(--color-border); padding-bottom: 0;">
+  <button class="track-tab active" onclick="switchTrack('professionals')" id="tab-professionals">
+    Мэргэжилтнүүд
+    <span class="track-tab-count">{{ track_stats.professionals.teams }} баг</span>
+  </button>
+  <button class="track-tab" onclick="switchTrack('students')" id="tab-students">
+    Оюутнууд
+    <span class="track-tab-count">{{ track_stats.students.teams }} баг</span>
+  </button>
+  <a href="/admin/never-logged" class="btn btn-outline btn-sm" style="margin-left: auto; align-self: center; margin-bottom: 4px;">Нэвтрээгүй суралцагчид</a>
 </div>
 
-<!-- Teams table -->
-<div style="overflow-x: auto;">
-<table class="admin-table">
-  <thead>
-    <tr>
-      <th>Урсгал</th>
-      <th>Баг</th>
-      <th>Сэдэв</th>
-      <th>Ахлагч</th>
-      <th>Төсөл</th>
-      <th>Алхам</th>
-      <th>Явц</th>
-      <th>Сүүлд идэвхтэй</th>
-      <th>Өдөр</th>
-      <th></th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for t in teams %}
-    <tr>
-      <td>{{ 'ЗМ' if t.track.value == 'professionals' else 'ОЮ' }}</td>
-      <td>
-        <a href="/admin/team/{{ t.id }}">{{ t.display_name }}</a>
-        {% for a in alert_map.get(t.id, []) %}
-        <span class="alert-badge {{ a }}">
-          {% if a == 'inactive' %}3+хоног{% elif a == 'no_leader' %}ахлагчгүй{% elif a == 'no_project' %}төсөлгүй{% elif a == 'no_slot' %}өдөргүй{% endif %}
-        </span>
-        {% endfor %}
-      </td>
-      <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ t.topic }}</td>
-      <td>{{ t.leader.full_name if t.leader else '' }}</td>
-      <td style="max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ t.project_name or '' }}</td>
-      <td style="text-align: center;">{{ t.current_step }}</td>
-      <td>
-        <div class="progress-bar" style="width: 60px; display:inline-block; vertical-align:middle;">
-          <div class="fill" style="width: {{ t.task_progress }}%"></div>
-        </div>
-        <span style="font-size: 0.7rem;">{{ t.task_progress }}%</span>
-      </td>
-      <td>{% if t.last_activity %}{{ t.last_activity.strftime('%m/%d') }}{% endif %}</td>
-      <td>{% if t.slot %}{{ t.slot.slot_date.strftime('%m/%d') }}{% endif %}</td>
-      <td><a href="/admin/team/{{ t.id }}" class="btn btn-sm btn-outline" style="padding:2px 8px; min-height:24px;">Дэлгэрэнгүй</a></td>
-    </tr>
+{% for track_key in ['professionals', 'students'] %}
+{% set ts = track_stats[track_key] %}
+{% set track_label = "Мэргэжилтнүүд" if track_key == "professionals" else "Оюутнууд" %}
+<div class="track-section" id="section-{{ track_key }}" {% if track_key == 'students' %}style="display: none;"{% endif %}>
+
+  <!-- Track stats -->
+  <div class="stat-grid" style="margin-bottom: 16px;">
+    <div class="stat-card">
+      <div class="stat-value">{{ ts.learners }}</div>
+      <div class="stat-label">Суралцагч</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">{{ ts.logged }}</div>
+      <div class="stat-label">Нэвтэрсэн</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">{{ ts.teams }}</div>
+      <div class="stat-label">Баг</div>
+    </div>
+    {% set step_names = {1: "Багаа мэдэх", 2: "Уулзах", 3: "Ахлагч", 4: "Асуудал", 5: "Төсөл", 6: "Ажил хуваах", 7: "Хэрэгжүүлэх", 8: "Өдөр сонгох", 9: "Demo Day"} %}
+    {% for step_num in range(1, 10) %}
+    <div class="stat-card">
+      <div class="stat-value">{{ ts.step_counts.get(step_num, 0) }}</div>
+      <div class="stat-label">{{ step_num }}. {{ step_names[step_num] }}</div>
+    </div>
     {% endfor %}
-  </tbody>
-</table>
+  </div>
+
+  <!-- Slot fill -->
+  {% if ts.slots %}
+  <div class="card" style="margin-bottom: 16px;">
+    <div class="card-header">Танилцуулгын слот — {{ track_label }}</div>
+    {% for s in ts.slots %}
+    <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 6px; font-size: 0.85rem;">
+      <span style="min-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ s.slot_date }} · {{ s.session_name | mn_session }}</span>
+      <div class="progress-bar" style="flex: 1;">
+        <div class="fill" style="width: {{ (s.booked_count / s.capacity * 100) if s.capacity else 0 }}%"></div>
+      </div>
+      <span>{{ s.booked_count }}/{{ s.capacity }}</span>
+      <form method="post" action="/admin/slot/{{ s.id }}/capacity" style="display:flex; gap: 4px;">
+        <input type="number" name="capacity" value="{{ s.capacity }}" style="width: 50px; font-size: 0.8rem; padding: 2px 4px;">
+        <button type="submit" class="btn btn-sm btn-outline" style="padding: 2px 6px; min-height: 24px;">Шинэчлэх</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Filters -->
+  <div class="filter-bar">
+    <form method="get" action="/admin" style="display:flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+      <input type="hidden" name="track" value="{{ track_key }}">
+      <select name="step">
+        <option value="">Бүх алхам</option>
+        {% for i in range(1, 10) %}
+        <option value="{{ i }}" {% if step_filter == i|string and track_filter == track_key %}selected{% endif %}>Алхам {{ i }}</option>
+        {% endfor %}
+      </select>
+      <select name="slot">
+        <option value="">Бүх өдөр</option>
+        <option value="none" {% if slot_filter == "none" %}selected{% endif %}>Сонгоогүй</option>
+        {% for s in ts.slots %}
+        <option value="{{ s.id }}" {% if slot_filter == s.id|string %}selected{% endif %}>{{ s.slot_date }} · {{ s.session_name | mn_session }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-primary btn-sm">Шүүх</button>
+      <a href="/admin" class="btn btn-outline btn-sm">Арилгах</a>
+    </form>
+  </div>
+
+  <!-- Teams table -->
+  <div style="overflow-x: auto;">
+  <table class="admin-table">
+    <thead>
+      <tr>
+        <th>Баг</th>
+        <th style="text-align:center;">Алхам</th>
+        <th>Явц</th>
+        <th>Ахлагч</th>
+        <th>Төсөл</th>
+        <th>Сэдэв</th>
+        <th>Идэвх</th>
+        <th>Өдөр</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for t in ts.team_list %}
+      <tr class="{% if not t.topic %}team-row-warn{% endif %}">
+        <td style="white-space: nowrap;">
+          <a href="/admin/team/{{ t.id }}" style="font-weight: 600;">{{ t.display_name }}</a>
+          {% for a in alert_map.get(t.id, []) %}
+          <span class="alert-badge {{ a }}">
+            {% if a == 'inactive' %}3+хоног{% elif a == 'no_leader' %}ахлагчгүй{% elif a == 'no_project' %}төсөлгүй{% elif a == 'no_slot' %}өдөргүй{% elif a == 'no_topic' %}сэдэвгүй{% endif %}
+          </span>
+          {% endfor %}
+        </td>
+        <td style="text-align: center;">
+          <span class="step-badge step-{{ t.current_step }}">{{ t.current_step }}</span>
+        </td>
+        <td>
+          <div class="progress-bar" style="width: 60px; display:inline-block; vertical-align:middle;">
+            <div class="fill" style="width: {{ t.task_progress }}%"></div>
+          </div>
+          <span style="font-size: 0.7rem;">{{ t.task_progress }}%</span>
+        </td>
+        <td style="white-space: nowrap; font-size: 0.78rem;">{{ t.leader.full_name if t.leader else '' }}</td>
+        <td style="max-width: 240px; font-size: 0.78rem;">
+          {% if t.project_name %}
+          <span title="{{ t.project_name }}">{{ t.project_name }}</span>
+          {% else %}
+          <span style="color: var(--color-text-light); font-style: italic;">—</span>
+          {% endif %}
+        </td>
+        <td style="max-width: 150px; font-size: 0.75rem; color: var(--color-text-light);">
+          {% if t.topic %}
+          <span title="{{ t.topic }}">{{ t.topic[:30] }}{% if t.topic|length > 30 %}…{% endif %}</span>
+          {% else %}
+          <span style="color: var(--color-danger); font-style: italic;">сэдэвгүй</span>
+          {% endif %}
+        </td>
+        <td style="white-space: nowrap; font-size: 0.78rem;">{% if t.last_activity %}{{ t.last_activity.strftime('%m/%d') }}{% endif %}</td>
+        <td style="white-space: nowrap; font-size: 0.78rem;">{% if t.slot %}{{ t.slot.slot_date.strftime('%m/%d') }}{% endif %}</td>
+        <td><a href="/admin/team/{{ t.id }}" class="btn btn-sm btn-outline" style="padding:2px 8px; min-height:24px;">Дэлгэрэнгүй</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+
 </div>
+{% endfor %}
+
+<script>
+function switchTrack(track) {
+  document.querySelectorAll('.track-section').forEach(function(el) { el.style.display = 'none'; });
+  document.querySelectorAll('.track-tab').forEach(function(el) { el.classList.remove('active'); });
+  document.getElementById('section-' + track).style.display = 'block';
+  document.getElementById('tab-' + track).classList.add('active');
+}
+</script>
 {% endblock %}
