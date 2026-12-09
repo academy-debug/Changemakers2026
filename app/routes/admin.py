@@ -120,12 +120,14 @@ async def admin_dashboard(request: Request, db: Session = Depends(get_db)):
         for t in tr_teams:
             s = t.current_step
             sc[s] = sc.get(s, 0) + 1
+        no_slot = [t for t in tr_teams if not t.slot_id]
         track_stats[tr.value] = {
             "learners": lcount,
             "logged": lcount_logged,
             "teams": len(tr_teams),
             "step_counts": sc,
             "team_list": filtered,
+            "no_slot_teams": no_slot,
             "slots": [s for s in slots if s.track == tr],
         }
 

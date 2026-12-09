@@ -59,6 +59,21 @@
   </div>
   {% endif %}
 
+  <!-- Teams without slot -->
+  {% if ts.no_slot_teams %}
+  <div class="card" style="margin-bottom: 16px; border-left: 3px solid var(--color-warning);">
+    <div class="card-header" style="color: var(--color-warning);">Танилцуулах өдөр сонгоогүй — {{ ts.no_slot_teams|length }} баг</div>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+      {% for t in ts.no_slot_teams %}
+      <a href="/admin/team/{{ t.id }}" style="display:inline-block; padding: 4px 10px; border-radius: 4px; font-size: 0.8rem; background: #fff3cd; color: #856404; text-decoration: none; border: 1px solid #ffc107;">
+        {{ t.display_name }}
+        <span style="opacity:0.7;">(алхам {{ t.current_step }})</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
   <!-- Track stats -->
   <div class="stat-grid" style="margin-bottom: 16px;">
     <div class="stat-card">
