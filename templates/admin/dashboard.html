@@ -21,74 +21,6 @@
   </div>
 </div>
 
-<!-- Announcement -->
-<div class="card" style="margin-bottom: 16px;">
-  <div class="card-header">Зарлал</div>
-  <form method="post" action="/admin/announcement" style="display:flex; gap: 8px;">
-    <input type="text" name="text" class="form-control" placeholder="Бүх суралцагчид харагдах зарлал бичнэ үү (хоосон бол устгана)">
-    <button type="submit" class="btn btn-primary btn-sm">Хадгалах</button>
-  </form>
-</div>
-
-<!-- Import -->
-<div class="card" style="margin-bottom: 16px;">
-  <div class="card-header">Excel импорт</div>
-  <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
-    {% for track_key, info in import_status.items() %}
-    <div style="padding: 8px 14px; border-radius: 8px; font-size: 0.85rem;
-      background: {% if info.learners > 0 %}var(--color-success-bg, #e6f9e6){% else %}var(--color-bg-alt, #f5f5f5){% endif %};
-      border: 1px solid {% if info.learners > 0 %}var(--color-success, #2e7d32){% else %}#ddd{% endif %};">
-      <strong>{{ "Мэргэжилтнүүд" if track_key == "professionals" else "Оюутнууд" }}:</strong>
-      {% if info.learners > 0 %}
-        ✓ {{ info.learners }} суралцагч, {{ info.teams }} баг импортлогдсон
-      {% else %}
-        Импортлоогүй
-      {% endif %}
-    </div>
-    {% endfor %}
-  </div>
-  <form method="post" action="/admin/import" enctype="multipart/form-data" style="display:flex; gap: 8px; align-items: flex-end; flex-wrap: wrap;">
-    <div class="form-group" style="margin-bottom: 0;">
-      <label>Файл</label>
-      <input type="file" name="file" accept=".xlsx" required class="form-control" style="padding: 6px;">
-    </div>
-    <div class="form-group" style="margin-bottom: 0;">
-      <label>Урсгал</label>
-      <select name="track" id="import-track" class="form-control" onchange="checkImportStatus()">
-        <option value="professionals">Мэргэжилтнүүд</option>
-        <option value="students">Оюутнууд</option>
-      </select>
-    </div>
-    <button type="submit" class="btn btn-primary btn-sm" id="import-btn">Импортлох</button>
-  </form>
-  <div id="import-warning" style="display: none; margin-top: 8px; padding: 8px 12px; background: #fff3cd; border-radius: 6px; font-size: 0.85rem; color: #856404;">
-    ⚠ Энэ урсгалд аль хэдийн өгөгдөл импортлогдсон байна. Дахин импортлоход өмнөх өгөгдөл шинэчлэгдэнэ.
-  </div>
-  <script>
-  var importStatus = {{ import_status | tojson }};
-  function checkImportStatus() {
-    var track = document.getElementById('import-track').value;
-    var warn = document.getElementById('import-warning');
-    if (importStatus[track] && importStatus[track].learners > 0) {
-      warn.style.display = 'block';
-    } else {
-      warn.style.display = 'none';
-    }
-  }
-  checkImportStatus();
-  </script>
-</div>
-
-<!-- Export -->
-<div class="card" style="margin-bottom: 16px;">
-  <div class="card-header">Excel экспорт</div>
-  <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-    <a href="/admin/export/learners" class="btn btn-outline btn-sm">Суралцагчид</a>
-    <a href="/admin/export/teams" class="btn btn-outline btn-sm">Багууд</a>
-    <a href="/admin/export/schedule" class="btn btn-outline btn-sm">Хуваарь</a>
-  </div>
-</div>
-
 <!-- Track tabs -->
 <div class="track-tabs" style="display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 2px solid var(--color-border); padding-bottom: 0;">
   <button class="track-tab active" onclick="switchTrack('professionals')" id="tab-professionals">
@@ -106,6 +38,26 @@
 {% set ts = track_stats[track_key] %}
 {% set track_label = "Мэргэжилтнүүд" if track_key == "professionals" else "Оюутнууд" %}
 <div class="track-section" id="section-{{ track_key }}" {% if track_key == 'students' %}style="display: none;"{% endif %}>
+
+  <!-- Slot fill -->
+  {% if ts.slots %}
+  <div class="card" style="margin-bottom: 16px;">
+    <div class="card-header">Танилцуулгын слот — {{ track_label }}</div>
+    {% for s in ts.slots %}
+    <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 6px; font-size: 0.85rem;">
+      <span style="min-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ s.slot_date }} · {{ s.session_name | mn_session }}</span>
+      <div class="progress-bar" style="flex: 1;">
+        <div class="fill" style="width: {{ (s.booked_count / s.capacity * 100) if s.capacity else 0 }}%"></div>
+      </div>
+      <span>{{ s.booked_count }}/{{ s.capacity }}</span>
+      <form method="post" action="/admin/slot/{{ s.id }}/capacity" style="display:flex; gap: 4px;">
+        <input type="number" name="capacity" value="{{ s.capacity }}" style="width: 50px; font-size: 0.8rem; padding: 2px 4px;">
+        <button type="submit" class="btn btn-sm btn-outline" style="padding: 2px 6px; min-height: 24px;">Шинэчлэх</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
 
   <!-- Track stats -->
   <div class="stat-grid" style="margin-bottom: 16px;">
@@ -129,26 +81,6 @@
     </div>
     {% endfor %}
   </div>
-
-  <!-- Slot fill -->
-  {% if ts.slots %}
-  <div class="card" style="margin-bottom: 16px;">
-    <div class="card-header">Танилцуулгын слот — {{ track_label }}</div>
-    {% for s in ts.slots %}
-    <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 6px; font-size: 0.85rem;">
-      <span style="min-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ s.slot_date }} · {{ s.session_name | mn_session }}</span>
-      <div class="progress-bar" style="flex: 1;">
-        <div class="fill" style="width: {{ (s.booked_count / s.capacity * 100) if s.capacity else 0 }}%"></div>
-      </div>
-      <span>{{ s.booked_count }}/{{ s.capacity }}</span>
-      <form method="post" action="/admin/slot/{{ s.id }}/capacity" style="display:flex; gap: 4px;">
-        <input type="number" name="capacity" value="{{ s.capacity }}" style="width: 50px; font-size: 0.8rem; padding: 2px 4px;">
-        <button type="submit" class="btn btn-sm btn-outline" style="padding: 2px 6px; min-height: 24px;">Шинэчлэх</button>
-      </form>
-    </div>
-    {% endfor %}
-  </div>
-  {% endif %}
 
   <!-- Filters -->
   <div class="filter-bar">
@@ -234,6 +166,74 @@
 
 </div>
 {% endfor %}
+
+<!-- Announcement -->
+<div class="card" style="margin-bottom: 16px; margin-top: 32px;">
+  <div class="card-header">Зарлал</div>
+  <form method="post" action="/admin/announcement" style="display:flex; gap: 8px;">
+    <input type="text" name="text" class="form-control" placeholder="Бүх суралцагчид харагдах зарлал бичнэ үү (хоосон бол устгана)">
+    <button type="submit" class="btn btn-primary btn-sm">Хадгалах</button>
+  </form>
+</div>
+
+<!-- Import -->
+<div class="card" style="margin-bottom: 16px;">
+  <div class="card-header">Excel импорт</div>
+  <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
+    {% for track_key, info in import_status.items() %}
+    <div style="padding: 8px 14px; border-radius: 8px; font-size: 0.85rem;
+      background: {% if info.learners > 0 %}var(--color-success-bg, #e6f9e6){% else %}var(--color-bg-alt, #f5f5f5){% endif %};
+      border: 1px solid {% if info.learners > 0 %}var(--color-success, #2e7d32){% else %}#ddd{% endif %};">
+      <strong>{{ "Мэргэжилтнүүд" if track_key == "professionals" else "Оюутнууд" }}:</strong>
+      {% if info.learners > 0 %}
+        ✓ {{ info.learners }} суралцагч, {{ info.teams }} баг импортлогдсон
+      {% else %}
+        Импортлоогүй
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <form method="post" action="/admin/import" enctype="multipart/form-data" style="display:flex; gap: 8px; align-items: flex-end; flex-wrap: wrap;">
+    <div class="form-group" style="margin-bottom: 0;">
+      <label>Файл</label>
+      <input type="file" name="file" accept=".xlsx" required class="form-control" style="padding: 6px;">
+    </div>
+    <div class="form-group" style="margin-bottom: 0;">
+      <label>Урсгал</label>
+      <select name="track" id="import-track" class="form-control" onchange="checkImportStatus()">
+        <option value="professionals">Мэргэжилтнүүд</option>
+        <option value="students">Оюутнууд</option>
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary btn-sm" id="import-btn">Импортлох</button>
+  </form>
+  <div id="import-warning" style="display: none; margin-top: 8px; padding: 8px 12px; background: #fff3cd; border-radius: 6px; font-size: 0.85rem; color: #856404;">
+    ⚠ Энэ урсгалд аль хэдийн өгөгдөл импортлогдсон байна. Дахин импортлоход өмнөх өгөгдөл шинэчлэгдэнэ.
+  </div>
+  <script>
+  var importStatus = {{ import_status | tojson }};
+  function checkImportStatus() {
+    var track = document.getElementById('import-track').value;
+    var warn = document.getElementById('import-warning');
+    if (importStatus[track] && importStatus[track].learners > 0) {
+      warn.style.display = 'block';
+    } else {
+      warn.style.display = 'none';
+    }
+  }
+  checkImportStatus();
+  </script>
+</div>
+
+<!-- Export -->
+<div class="card" style="margin-bottom: 16px;">
+  <div class="card-header">Excel экспорт</div>
+  <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+    <a href="/admin/export/learners" class="btn btn-outline btn-sm">Суралцагчид</a>
+    <a href="/admin/export/teams" class="btn btn-outline btn-sm">Багууд</a>
+    <a href="/admin/export/schedule" class="btn btn-outline btn-sm">Хуваарь</a>
+  </div>
+</div>
 
 <script>
 function switchTrack(track) {
