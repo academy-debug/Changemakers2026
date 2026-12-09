@@ -623,12 +623,8 @@ select.form-control {
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  position: sticky;
-  top: 52px;
-  z-index: 10;
   white-space: nowrap;
   vertical-align: bottom;
-  box-shadow: inset 0 -1px 0 var(--color-border);
 }
 .admin-table tr:hover td {
   background: rgba(0,0,0,0.015);
@@ -868,7 +864,6 @@ select.form-control {
   .stat-grid { grid-template-columns: repeat(2, 1fr); }
   .admin-table { font-size: 0.7rem; }
   .admin-table th, .admin-table td { padding: 6px; }
-  .admin-table th { top: 44px; }
   .filter-bar { flex-direction: column; align-items: stretch; }
   .slot-card { flex-direction: column; align-items: flex-start; }
   .step-panel { margin-left: 20px; padding: 14px; }
