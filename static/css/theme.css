@@ -1034,3 +1034,48 @@ select.form-control {
 
 /* ── Alert badge: no_topic ── */
 .alert-badge.no_topic { background: #fee2e2; color: #dc2626; }
+
+/* ── RSVP Modal ── */
+.rsvp-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.rsvp-modal {
+  background: var(--color-surface);
+  border-radius: var(--radius);
+  padding: 28px 24px;
+  max-width: 440px;
+  width: 100%;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+  text-align: center;
+}
+.rsvp-icon {
+  font-size: 2.4rem;
+  margin-bottom: 8px;
+}
+.rsvp-btn {
+  padding: 12px 32px;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--transition);
+  min-width: 110px;
+}
+.rsvp-yes {
+  background: #10b981;
+  color: #fff;
+}
+.rsvp-yes:hover { background: #059669; }
+.rsvp-no {
+  background: #ef4444;
+  color: #fff;
+}
+.rsvp-no:hover { background: #dc2626; }

@@ -8,7 +8,7 @@ from sqlalchemy import func
 from app.database import get_db
 from app.models import (
     Learner, Team, LeaderVote, Task, TaskStatus,
-    PresentationSlot, WeeklyUpdate, Announcement, AuditLog,
+    PresentationSlot, WeeklyUpdate, Announcement, AuditLog, TrackEnum,
 )
 from app.auth import (
     find_learner, get_current_learner, check_rate_limit,
@@ -26,16 +26,16 @@ def audit(db: Session, learner_id: int | None, action: str, detail: str, ip: str
 
 
 @router.get("/", name="home")
-async def home(request: Request):
-    learner = get_current_learner(request, next(get_db()))
+def home(request: Request, db: Session = Depends(get_db)):
+    learner = get_current_learner(request, db)
     if learner:
         return RedirectResponse(url="/my-team", status_code=302)
     return RedirectResponse(url="/login", status_code=302)
 
 
 @router.get("/login", name="login")
-async def login_page(request: Request):
-    learner = get_current_learner(request, next(get_db()))
+def login_page(request: Request, db: Session = Depends(get_db)):
+    learner = get_current_learner(request, db)
     if learner:
         return RedirectResponse(url="/my-team", status_code=302)
     return request.app.state.templates.TemplateResponse("login.html", {
@@ -46,7 +46,7 @@ async def login_page(request: Request):
 
 
 @router.post("/login")
-async def login_submit(
+def login_submit(
     request: Request,
     credential: str = Form(...),
     track: str = Form(""),
@@ -81,7 +81,7 @@ async def login_submit(
 
 
 @router.get("/logout", name="logout")
-async def logout(request: Request):
+def logout(request: Request):
     request.session.clear()
     return RedirectResponse(url="/login", status_code=302)
 
@@ -94,8 +94,18 @@ def require_learner(request: Request, db: Session) -> Learner:
 
 
 @router.get("/my-team", name="my_team")
-async def my_team(request: Request, db: Session = Depends(get_db)):
+def my_team(request: Request, db: Session = Depends(get_db)):
     learner = require_learner(request, db)
+    from datetime import date as _date
+    rsvp_deadline = _date(2026, 12, 18)
+    rsvp_val = learner.rsvp_graduation
+    show_rsvp = (
+        learner.track == TrackEnum.professionals
+        and rsvp_val is None
+        and _date.today() <= rsvp_deadline
+    )
+    rsvp_status = rsvp_val or ""
+
     team = db.query(Team).options(
         joinedload(Team.members),
         joinedload(Team.leader),
@@ -109,6 +119,8 @@ async def my_team(request: Request, db: Session = Depends(get_db)):
         return request.app.state.templates.TemplateResponse("no_team.html", {
             "request": request,
             "learner": learner,
+            "show_rsvp": show_rsvp,
+            "rsvp_status": rsvp_status,
         })
 
     announcements = db.query(Announcement).filter_by(active=True).order_by(Announcement.created_at.desc()).all()
@@ -138,7 +150,28 @@ async def my_team(request: Request, db: Session = Depends(get_db)):
         "show_contact": SHOW_CONTACT_INFO,
         "available_slots": available_slots,
         "TaskStatus": TaskStatus,
+        "show_rsvp": show_rsvp,
+        "rsvp_status": rsvp_status,
     })
+
+
+@router.post("/rsvp-graduation")
+def rsvp_graduation(request: Request, response: str = Form(...), db: Session = Depends(get_db)):
+    learner = require_learner(request, db)
+    if response not in ("yes", "no"):
+        raise HTTPException(400)
+    if learner.track != TrackEnum.professionals:
+        raise HTTPException(403)
+    if learner.rsvp_graduation is not None:
+        raise HTTPException(409, "Хариултаа аль хэдийн илгээсэн байна.")
+    from datetime import date as _date
+    if _date.today() > _date(2026, 12, 18):
+        raise HTTPException(410, "Төгсөлтийн баярын хариу өгөх хугацаа дууссан.")
+    learner.rsvp_graduation = response
+    learner.rsvp_graduation_at = datetime.utcnow()
+    db.commit()
+    audit(db, learner.id, "rsvp", f"Төгсөлтийн баяр: {response}", get_client_ip(request))
+    return RedirectResponse(url="/my-team", status_code=302)
 
 
 def get_steps(team):
@@ -168,7 +201,7 @@ def get_steps(team):
 
 
 @router.post("/meeting", name="update_meeting")
-async def update_meeting(
+def update_meeting(
     request: Request,
     meeting_link: str = Form(""),
     meeting_datetime: str = Form(""),
@@ -186,7 +219,7 @@ async def update_meeting(
 
 
 @router.post("/meeting-done", name="meeting_done")
-async def meeting_done(request: Request, db: Session = Depends(get_db)):
+def meeting_done(request: Request, db: Session = Depends(get_db)):
     learner = require_learner(request, db)
     team = db.query(Team).filter_by(id=learner.team_id).first()
     if not team:
@@ -198,7 +231,7 @@ async def meeting_done(request: Request, db: Session = Depends(get_db)):
 
 
 @router.post("/vote-leader", name="vote_leader")
-async def vote_leader(
+def vote_leader(
     request: Request,
     candidate_id: int = Form(...),
     db: Session = Depends(get_db),
@@ -247,7 +280,7 @@ async def vote_leader(
 
 
 @router.post("/problem", name="update_problem")
-async def update_problem(
+def update_problem(
     request: Request,
     problem_statement: str = Form(""),
     problem_who: str = Form(""),
@@ -267,7 +300,7 @@ async def update_problem(
 
 
 @router.post("/project", name="register_project")
-async def register_project(
+def register_project(
     request: Request,
     project_name: str = Form(""),
     project_description: str = Form(""),
@@ -299,7 +332,7 @@ async def register_project(
 
 
 @router.post("/tasks/add", name="add_task")
-async def add_task(
+def add_task(
     request: Request,
     title: str = Form(...),
     assignee_id: int = Form(0),
@@ -332,7 +365,7 @@ async def add_task(
 
 
 @router.post("/tasks/{task_id}/status", name="update_task_status")
-async def update_task_status(
+def update_task_status(
     request: Request,
     task_id: int,
     status: str = Form(...),
@@ -352,7 +385,7 @@ async def update_task_status(
 
 
 @router.post("/tasks/{task_id}/delete", name="delete_task")
-async def delete_task(request: Request, task_id: int, db: Session = Depends(get_db)):
+def delete_task(request: Request, task_id: int, db: Session = Depends(get_db)):
     learner = require_learner(request, db)
     task = db.query(Task).filter_by(id=task_id).first()
     if not task or task.team_id != learner.team_id:
@@ -364,7 +397,7 @@ async def delete_task(request: Request, task_id: int, db: Session = Depends(get_
 
 
 @router.post("/weekly-update", name="add_weekly_update")
-async def add_weekly_update(
+def add_weekly_update(
     request: Request,
     content: str = Form(""),
     repo_link: str = Form(""),
@@ -391,7 +424,7 @@ async def add_weekly_update(
 
 
 @router.post("/results", name="submit_results")
-async def submit_results(
+def submit_results(
     request: Request,
     result_summary: str = Form(""),
     result_time_saved: str = Form(""),
@@ -419,7 +452,7 @@ async def submit_results(
 
 
 @router.post("/presentation", name="submit_presentation")
-async def submit_presentation(
+def submit_presentation(
     request: Request,
     presentation_slide_link: str = Form(""),
     presentation_demo_video_link: str = Form(""),
@@ -437,7 +470,7 @@ async def submit_presentation(
 
 
 @router.post("/select-slot", name="select_slot")
-async def select_slot(
+def select_slot(
     request: Request,
     slot_id: int = Form(...),
     db: Session = Depends(get_db),
@@ -472,7 +505,7 @@ async def select_slot(
 
 
 @router.post("/cancel-slot", name="cancel_slot")
-async def cancel_slot(request: Request, db: Session = Depends(get_db)):
+def cancel_slot(request: Request, db: Session = Depends(get_db)):
     learner = require_learner(request, db)
     team = db.query(Team).filter_by(id=learner.team_id).first()
     if not team:
@@ -487,7 +520,7 @@ async def cancel_slot(request: Request, db: Session = Depends(get_db)):
 
 
 @router.get("/schedule", name="schedule")
-async def schedule_page(request: Request, db: Session = Depends(get_db)):
+def schedule_page(request: Request, db: Session = Depends(get_db)):
     learner = require_learner(request, db)
     slots = db.query(PresentationSlot).filter_by(
         track=learner.track
@@ -505,7 +538,7 @@ async def schedule_page(request: Request, db: Session = Depends(get_db)):
 
 
 @router.get("/cpd", name="cpd_requirements")
-async def cpd_requirements(request: Request, db: Session = Depends(get_db)):
+def cpd_requirements(request: Request, db: Session = Depends(get_db)):
     learner = require_learner(request, db)
     return request.app.state.templates.TemplateResponse("cpd.html", {
         "request": request,
@@ -514,7 +547,7 @@ async def cpd_requirements(request: Request, db: Session = Depends(get_db)):
 
 
 @router.get("/guide", name="capstone_guide")
-async def capstone_guide(request: Request, db: Session = Depends(get_db)):
+def capstone_guide(request: Request, db: Session = Depends(get_db)):
     learner = require_learner(request, db)
     from app.config import CONTENT_DIR
     import markdown

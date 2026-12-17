@@ -39,3 +39,66 @@ def test_project_registration_leader_only(client, sample_data, db):
         "project_ai_solution": "AI шийдэл",
     }, follow_redirects=False)
     assert resp.status_code == 403
+
+
+def test_rsvp_popup_shown_to_professional(client, sample_data):
+    login_as(client, "99112233")
+    resp = client.get("/my-team")
+    assert resp.status_code == 200
+    assert "rsvp-overlay" in resp.text
+    assert "2026/12/26" in resp.text
+    assert "2026/12/18" in resp.text
+
+
+def test_rsvp_submission_is_immutable(client, sample_data, db):
+    login_as(client, "99112233")
+
+    first = client.post("/rsvp-graduation", data={"response": "yes"}, follow_redirects=False)
+    assert first.status_code == 302
+
+    second = client.post("/rsvp-graduation", data={"response": "no"}, follow_redirects=False)
+    assert second.status_code == 409
+
+    learner = db.query(type(sample_data["learner1"])).filter_by(code="YP001").first()
+    assert learner.rsvp_graduation == "yes"
+    assert learner.rsvp_graduation_at is not None
+
+
+def test_rsvp_popup_shown_to_professional_without_team(client, sample_data, db):
+    from app.models import Learner, TrackEnum
+
+    learner = Learner(
+        code="YP099",
+        track=TrackEnum.professionals,
+        surname="Тест",
+        first_name="Баггүй",
+        phone="99009900",
+    )
+    db.add(learner)
+    db.commit()
+
+    login_as(client, "99009900")
+    resp = client.get("/my-team")
+    assert resp.status_code == 200
+    assert "rsvp-overlay" in resp.text
+    assert "Баг олдсонгүй" in resp.text
+
+
+def test_admin_rsvp_summary_and_excel(client, sample_data, db):
+    sample_data["learner1"].rsvp_graduation = "yes"
+    sample_data["learner2"].rsvp_graduation = "no"
+    db.commit()
+
+    client.post("/admin/login", data={"password": "testadmin"}, follow_redirects=False)
+    dashboard = client.get("/admin")
+    assert dashboard.status_code == 200
+    assert "Оролцоно" in dashboard.text
+    assert "Оролцохгүй" in dashboard.text
+    assert "Хариулаагүй" in dashboard.text
+    assert "Бат Болд" in dashboard.text
+
+    export = client.get("/admin/export/rsvp")
+    assert export.status_code == 200
+    assert export.headers["content-type"].startswith(
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )

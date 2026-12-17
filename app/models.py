@@ -5,7 +5,7 @@ from sqlalchemy import (
     Column, Integer, String, Text, Boolean, DateTime, Date,
     Enum, ForeignKey, UniqueConstraint, Index,
 )
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import relationship, deferred
 
 from app.database import Base
 
@@ -143,6 +143,9 @@ class Learner(Base):
 
     last_login_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+    rsvp_graduation = deferred(Column(String(10), nullable=True))
+    rsvp_graduation_at = deferred(Column(DateTime, nullable=True))
 
     team = relationship("Team", back_populates="members", foreign_keys=[team_id])
 

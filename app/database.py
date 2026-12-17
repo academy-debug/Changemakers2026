@@ -1,12 +1,12 @@
-from sqlalchemy import create_engine, text, event
+from sqlalchemy import create_engine, inspect, text, event
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 
 from app.config import DATABASE_URL
 
 _is_sqlite = "sqlite" in DATABASE_URL
 
-connect_args = {"check_same_thread": False} if _is_sqlite else {}
-pool_args = {} if _is_sqlite else {"pool_size": 5, "max_overflow": 10, "pool_pre_ping": True}
+connect_args = {"check_same_thread": False} if _is_sqlite else {"connect_timeout": 10}
+pool_args = {} if _is_sqlite else {"pool_size": 5, "max_overflow": 10, "pool_pre_ping": True, "pool_recycle": 300}
 
 engine = create_engine(
     DATABASE_URL,
@@ -65,18 +65,20 @@ def _migrate_add_columns():
         ("teams", "result_key_insight", "TEXT"),
         ("teams", "presentation_slide_link", "VARCHAR(500)"),
         ("teams", "presentation_demo_video_link", "VARCHAR(500)"),
+        ("learners", "rsvp_graduation", "VARCHAR(10)"),
+        ("learners", "rsvp_graduation_at", "TIMESTAMP"),
     ]
-    with engine.connect() as conn:
+    inspector = inspect(engine)
+    existing_columns = {
+        table: {column["name"] for column in inspector.get_columns(table)}
+        for table in {table for table, _, _ in new_columns}
+    }
+
+    with engine.begin() as conn:
         for table, col, col_type in new_columns:
-            try:
-                if _is_sqlite:
-                    conn.execute(text(
-                        f"ALTER TABLE {table} ADD COLUMN {col} {col_type}"
-                    ))
-                else:
-                    conn.execute(text(
-                        f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {col} {col_type}"
-                    ))
-                conn.commit()
-            except Exception:
-                conn.rollback()
+            if col in existing_columns[table]:
+                continue
+            conn.execute(text(
+                f"ALTER TABLE {table} ADD COLUMN {col} {col_type}"
+            ))
+            existing_columns[table].add(col)

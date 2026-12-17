@@ -23,7 +23,7 @@ def require_admin(request: Request):
 
 
 @router.get("/login")
-async def admin_login_page(request: Request):
+def admin_login_page(request: Request):
     if request.session.get("is_admin"):
         return RedirectResponse(url="/admin", status_code=302)
     return request.app.state.templates.TemplateResponse("admin/login.html", {
@@ -32,7 +32,7 @@ async def admin_login_page(request: Request):
 
 
 @router.post("/login")
-async def admin_login_submit(request: Request, password: str = Form(...)):
+def admin_login_submit(request: Request, password: str = Form(...)):
     if password == ADMIN_PASSWORD:
         request.session["is_admin"] = True
         return RedirectResponse(url="/admin", status_code=302)
@@ -42,13 +42,13 @@ async def admin_login_submit(request: Request, password: str = Form(...)):
 
 
 @router.get("/logout")
-async def admin_logout(request: Request):
+def admin_logout(request: Request):
     request.session.pop("is_admin", None)
     return RedirectResponse(url="/admin/login", status_code=302)
 
 
 @router.get("")
-async def admin_dashboard(request: Request, db: Session = Depends(get_db)):
+def admin_dashboard(request: Request, db: Session = Depends(get_db)):
     require_admin(request)
 
     track_filter = request.query_params.get("track", "")
@@ -131,6 +131,22 @@ async def admin_dashboard(request: Request, db: Session = Depends(get_db)):
             "slots": [s for s in slots if s.track == tr],
         }
 
+    rsvp_yes = db.query(Learner).filter(
+        Learner.track == TrackEnum.professionals,
+        Learner.rsvp_graduation == "yes",
+    ).count()
+    rsvp_no = db.query(Learner).filter(
+        Learner.track == TrackEnum.professionals,
+        Learner.rsvp_graduation == "no",
+    ).count()
+    rsvp_total = db.query(Learner).filter(
+        Learner.track == TrackEnum.professionals,
+    ).count()
+    rsvp_pending = rsvp_total - rsvp_yes - rsvp_no
+    rsvp_learners = db.query(Learner).options(joinedload(Learner.team)).filter(
+        Learner.track == TrackEnum.professionals,
+    ).order_by(Learner.code).all()
+
     return request.app.state.templates.TemplateResponse("admin/dashboard.html", {
         "request": request,
         "teams": all_teams,
@@ -144,11 +160,16 @@ async def admin_dashboard(request: Request, db: Session = Depends(get_db)):
         "step_filter": step_filter,
         "slot_filter": slot_filter,
         "import_status": import_status,
+        "rsvp_yes": rsvp_yes,
+        "rsvp_no": rsvp_no,
+        "rsvp_pending": rsvp_pending,
+        "rsvp_total": rsvp_total,
+        "rsvp_learners": rsvp_learners,
     })
 
 
 @router.get("/never-logged")
-async def never_logged(request: Request, db: Session = Depends(get_db)):
+def never_logged(request: Request, db: Session = Depends(get_db)):
     require_admin(request)
     learners = db.query(Learner).filter(
         Learner.last_login_at.is_(None)
@@ -160,7 +181,7 @@ async def never_logged(request: Request, db: Session = Depends(get_db)):
 
 
 @router.get("/team/{team_id}")
-async def admin_team_detail(request: Request, team_id: int, db: Session = Depends(get_db)):
+def admin_team_detail(request: Request, team_id: int, db: Session = Depends(get_db)):
     require_admin(request)
     team = db.query(Team).options(
         joinedload(Team.members),
@@ -185,7 +206,7 @@ async def admin_team_detail(request: Request, team_id: int, db: Session = Depend
 
 
 @router.post("/team/{team_id}/move-member")
-async def move_member(
+def move_member(
     request: Request, team_id: int,
     learner_id: int = Form(...),
     new_team_id: int = Form(...),
@@ -201,7 +222,7 @@ async def move_member(
 
 
 @router.post("/team/{team_id}/set-leader")
-async def set_leader(
+def set_leader(
     request: Request, team_id: int,
     leader_id: int = Form(...),
     db: Session = Depends(get_db),
@@ -216,7 +237,7 @@ async def set_leader(
 
 
 @router.post("/team/{team_id}/set-slot")
-async def admin_set_slot(
+def admin_set_slot(
     request: Request, team_id: int,
     slot_id: int = Form(...),
     db: Session = Depends(get_db),
@@ -232,7 +253,7 @@ async def admin_set_slot(
 
 
 @router.post("/slot/{slot_id}/capacity")
-async def update_slot_capacity(
+def update_slot_capacity(
     request: Request, slot_id: int,
     capacity: int = Form(...),
     db: Session = Depends(get_db),
@@ -247,7 +268,7 @@ async def update_slot_capacity(
 
 
 @router.post("/announcement")
-async def set_announcement(
+def set_announcement(
     request: Request,
     text: str = Form(""),
     db: Session = Depends(get_db),
@@ -262,7 +283,7 @@ async def set_announcement(
 
 
 @router.post("/import")
-async def admin_import(
+def admin_import(
     request: Request,
     file: UploadFile = File(...),
     track: str = Form(...),
@@ -289,7 +310,7 @@ async def admin_import(
         })
 
     with tempfile.NamedTemporaryFile(delete=False, suffix=".xlsx") as tmp:
-        content = await file.read()
+        content = file.file.read()
         tmp.write(content)
         tmp_path = tmp.name
 
@@ -308,7 +329,7 @@ async def admin_import(
 
 
 @router.get("/export/learners")
-async def export_learners(request: Request, db: Session = Depends(get_db)):
+def export_learners(request: Request, db: Session = Depends(get_db)):
     require_admin(request)
     import openpyxl
 
@@ -340,7 +361,7 @@ async def export_learners(request: Request, db: Session = Depends(get_db)):
 
 
 @router.get("/export/teams")
-async def export_teams(request: Request, db: Session = Depends(get_db)):
+def export_teams(request: Request, db: Session = Depends(get_db)):
     require_admin(request)
     import openpyxl
 
@@ -379,8 +400,51 @@ async def export_teams(request: Request, db: Session = Depends(get_db)):
     )
 
 
+@router.get("/export/rsvp")
+def export_rsvp(request: Request, db: Session = Depends(get_db)):
+    require_admin(request)
+    import openpyxl
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Төгсөлтийн баяр RSVP"
+    ws.append(["Код", "Овог", "Нэр", "Баг", "Утас", "Имэйл", "Хариулт", "Хариулсан огноо"])
+
+    learners = db.query(Learner).options(joinedload(Learner.team)).filter(
+        Learner.track == TrackEnum.professionals,
+    ).order_by(Learner.code).all()
+
+    for l in learners:
+        rsvp_val = l.rsvp_graduation
+        rsvp_at = l.rsvp_graduation_at
+
+        if rsvp_val == "yes":
+            rsvp_label = "Тийм"
+        elif rsvp_val == "no":
+            rsvp_label = "Үгүй"
+        else:
+            rsvp_label = "Хариулаагүй"
+
+        ws.append([
+            l.code, l.surname, l.first_name,
+            l.team.display_name if l.team else "",
+            l.phone or "", l.email or "",
+            rsvp_label,
+            rsvp_at.strftime("%Y-%m-%d %H:%M") if rsvp_at else "",
+        ])
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=rsvp_graduation.xlsx"},
+    )
+
+
 @router.get("/export/schedule")
-async def export_schedule(request: Request, db: Session = Depends(get_db)):
+def export_schedule(request: Request, db: Session = Depends(get_db)):
     require_admin(request)
     import openpyxl
 
