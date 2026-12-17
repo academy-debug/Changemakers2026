@@ -182,13 +182,13 @@
 </div>
 {% endfor %}
 
-<!-- RSVP Stats (Professionals only) -->
+<!-- Graduation RSVP stats for both tracks -->
 <div class="card" style="margin-bottom: 16px; margin-top: 32px; border-left: 3px solid var(--color-primary);">
-  <div class="card-header">🎓 Төгсөлтийн баяр — RSVP (Мэргэжилтнүүд)</div>
+  <div class="card-header">🎓 Төгсөлтийн баяр — RSVP (бүх суралцагч)</div>
   <div class="stat-grid" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 12px;">
     <div class="stat-card">
       <div class="stat-value">{{ rsvp_total }}</div>
-      <div class="stat-label">Нийт мэргэжилтэн</div>
+      <div class="stat-label">Нийт суралцагч</div>
     </div>
     <div class="stat-card" style="border-left: 3px solid #10b981;">
       <div class="stat-value" style="color: #10b981;">{{ rsvp_yes }}</div>
@@ -203,6 +203,24 @@
       <div class="stat-label">Хариулаагүй</div>
     </div>
   </div>
+  <div style="overflow-x: auto; margin-bottom: 12px;">
+    <table class="admin-table" style="width: 100%;">
+      <thead>
+        <tr><th>Урсгал</th><th>Нийт</th><th>Оролцоно</th><th>Оролцохгүй</th><th>Хариулаагүй</th></tr>
+      </thead>
+      <tbody>
+        {% for stats in rsvp_by_track %}
+        <tr>
+          <td>{{ stats.label }}</td>
+          <td>{{ stats.total }}</td>
+          <td style="color: #10b981;">{{ stats.yes }}</td>
+          <td style="color: #ef4444;">{{ stats.no }}</td>
+          <td style="color: #f59e0b;">{{ stats.pending }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
   <div style="display: flex; gap: 12px; align-items: center;">
     <div class="progress-bar" style="flex: 1; height: 8px;">
       <div class="fill" style="width: {{ (rsvp_yes + rsvp_no) / rsvp_total * 100 if rsvp_total else 0 }}%; background: var(--color-primary);"></div>
@@ -216,6 +234,7 @@
         <tr>
           <th>Код</th>
           <th>Суралцагч</th>
+          <th>Урсгал</th>
           <th>Баг</th>
           <th>Хариулт</th>
           <th>Хариулсан огноо</th>
@@ -226,6 +245,7 @@
         <tr>
           <td>{{ learner.code }}</td>
           <td>{{ learner.full_name }}</td>
+          <td>{{ "Мэргэжилтнүүд" if learner.track.value == "professionals" else "Оюутнууд" }}</td>
           <td>{{ learner.team.display_name if learner.team else "Баггүй" }}</td>
           <td>
             {% if learner.rsvp_graduation == "yes" %}

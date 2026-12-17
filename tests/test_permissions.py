@@ -84,9 +84,49 @@ def test_rsvp_popup_shown_to_professional_without_team(client, sample_data, db):
     assert "Баг олдсонгүй" in resp.text
 
 
+def test_student_can_submit_graduation_rsvp(client, db):
+    from app.models import Learner, TrackEnum
+
+    learner = Learner(
+        code="ST099",
+        track=TrackEnum.students,
+        surname="Оюутан",
+        first_name="Тест",
+        phone="99009901",
+    )
+    db.add(learner)
+    db.commit()
+
+    login_as(client, "99009901")
+    page = client.get("/my-team")
+    assert page.status_code == 200
+    assert "rsvp-overlay" in page.text
+
+    submit = client.post(
+        "/rsvp-graduation",
+        data={"response": "yes"},
+        follow_redirects=False,
+    )
+    assert submit.status_code == 302
+    assert learner.rsvp_graduation == "yes"
+
+
 def test_admin_rsvp_summary_and_excel(client, sample_data, db):
+    from io import BytesIO
+    from openpyxl import load_workbook
+    from app.models import Learner, TrackEnum
+
     sample_data["learner1"].rsvp_graduation = "yes"
     sample_data["learner2"].rsvp_graduation = "no"
+    student = Learner(
+        code="ST099",
+        track=TrackEnum.students,
+        surname="Оюутан",
+        first_name="Тест",
+        phone="99009901",
+        rsvp_graduation="yes",
+    )
+    db.add(student)
     db.commit()
 
     client.post("/admin/login", data={"password": "testadmin"}, follow_redirects=False)
@@ -96,9 +136,16 @@ def test_admin_rsvp_summary_and_excel(client, sample_data, db):
     assert "Оролцохгүй" in dashboard.text
     assert "Хариулаагүй" in dashboard.text
     assert "Бат Болд" in dashboard.text
+    assert "Оюутнууд" in dashboard.text
+    assert "Оюутан Тест" in dashboard.text
 
     export = client.get("/admin/export/rsvp")
     assert export.status_code == 200
     assert export.headers["content-type"].startswith(
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     )
+    workbook = load_workbook(BytesIO(export.content), read_only=True)
+    rows = list(workbook.active.iter_rows(values_only=True))
+    student_row = next(row for row in rows if row[1] == "ST099")
+    assert student_row[0] == "Оюутнууд"
+    assert student_row[7] == "Тийм"

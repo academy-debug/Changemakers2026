@@ -131,21 +131,36 @@ def admin_dashboard(request: Request, db: Session = Depends(get_db)):
             "slots": [s for s in slots if s.track == tr],
         }
 
-    rsvp_yes = db.query(Learner).filter(
-        Learner.track == TrackEnum.professionals,
-        Learner.rsvp_graduation == "yes",
-    ).count()
-    rsvp_no = db.query(Learner).filter(
-        Learner.track == TrackEnum.professionals,
-        Learner.rsvp_graduation == "no",
-    ).count()
-    rsvp_total = db.query(Learner).filter(
-        Learner.track == TrackEnum.professionals,
-    ).count()
-    rsvp_pending = rsvp_total - rsvp_yes - rsvp_no
+    rsvp_by_track = {
+        track.value: {
+            "label": "Мэргэжилтнүүд" if track == TrackEnum.professionals else "Оюутнууд",
+            "total": 0,
+            "yes": 0,
+            "no": 0,
+            "pending": 0,
+        }
+        for track in TrackEnum
+    }
+    rsvp_rows = db.query(
+        Learner.track, Learner.rsvp_graduation, func.count(Learner.id)
+    ).group_by(Learner.track, Learner.rsvp_graduation).all()
+    for track, response, count in rsvp_rows:
+        stats = rsvp_by_track[track.value]
+        stats["total"] += count
+        if response == "yes":
+            stats["yes"] += count
+        elif response == "no":
+            stats["no"] += count
+        else:
+            stats["pending"] += count
+
+    rsvp_total = sum(stats["total"] for stats in rsvp_by_track.values())
+    rsvp_yes = sum(stats["yes"] for stats in rsvp_by_track.values())
+    rsvp_no = sum(stats["no"] for stats in rsvp_by_track.values())
+    rsvp_pending = sum(stats["pending"] for stats in rsvp_by_track.values())
     rsvp_learners = db.query(Learner).options(joinedload(Learner.team)).filter(
-        Learner.track == TrackEnum.professionals,
-    ).order_by(Learner.code).all()
+        Learner.track.in_(list(TrackEnum)),
+    ).order_by(Learner.track, Learner.code).all()
 
     return request.app.state.templates.TemplateResponse("admin/dashboard.html", {
         "request": request,
@@ -165,6 +180,7 @@ def admin_dashboard(request: Request, db: Session = Depends(get_db)):
         "rsvp_pending": rsvp_pending,
         "rsvp_total": rsvp_total,
         "rsvp_learners": rsvp_learners,
+        "rsvp_by_track": rsvp_by_track.values(),
     })
 
 
@@ -408,11 +424,11 @@ def export_rsvp(request: Request, db: Session = Depends(get_db)):
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "Төгсөлтийн баяр RSVP"
-    ws.append(["Код", "Овог", "Нэр", "Баг", "Утас", "Имэйл", "Хариулт", "Хариулсан огноо"])
+    ws.append(["Урсгал", "Код", "Овог", "Нэр", "Баг", "Утас", "Имэйл", "Хариулт", "Хариулсан огноо"])
 
     learners = db.query(Learner).options(joinedload(Learner.team)).filter(
-        Learner.track == TrackEnum.professionals,
-    ).order_by(Learner.code).all()
+        Learner.track.in_(list(TrackEnum)),
+    ).order_by(Learner.track, Learner.code).all()
 
     for l in learners:
         rsvp_val = l.rsvp_graduation
@@ -426,6 +442,7 @@ def export_rsvp(request: Request, db: Session = Depends(get_db)):
             rsvp_label = "Хариулаагүй"
 
         ws.append([
+            "Мэргэжилтнүүд" if l.track == TrackEnum.professionals else "Оюутнууд",
             l.code, l.surname, l.first_name,
             l.team.display_name if l.team else "",
             l.phone or "", l.email or "",

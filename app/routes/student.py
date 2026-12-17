@@ -100,8 +100,7 @@ def my_team(request: Request, db: Session = Depends(get_db)):
     rsvp_deadline = _date(2026, 12, 18)
     rsvp_val = learner.rsvp_graduation
     show_rsvp = (
-        learner.track == TrackEnum.professionals
-        and rsvp_val is None
+        rsvp_val is None
         and _date.today() <= rsvp_deadline
     )
     rsvp_status = rsvp_val or ""
@@ -160,8 +159,6 @@ def rsvp_graduation(request: Request, response: str = Form(...), db: Session = D
     learner = require_learner(request, db)
     if response not in ("yes", "no"):
         raise HTTPException(400)
-    if learner.track != TrackEnum.professionals:
-        raise HTTPException(403)
     if learner.rsvp_graduation is not None:
         raise HTTPException(409, "Хариултаа аль хэдийн илгээсэн байна.")
     from datetime import date as _date
