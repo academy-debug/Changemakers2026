@@ -97,12 +97,10 @@ def require_learner(request: Request, db: Session) -> Learner:
 def my_team(request: Request, db: Session = Depends(get_db)):
     learner = require_learner(request, db)
     from datetime import date as _date
-    rsvp_deadline = _date(2026, 12, 18)
+    rsvp_deadline = _date(2026, 12, 21)
     rsvp_val = learner.rsvp_graduation
-    show_rsvp = (
-        rsvp_val is None
-        and _date.today() <= rsvp_deadline
-    )
+    rsvp_open = _date.today() <= rsvp_deadline
+    show_rsvp = rsvp_val is None and rsvp_open
     rsvp_status = rsvp_val or ""
 
     team = db.query(Team).options(
@@ -120,6 +118,7 @@ def my_team(request: Request, db: Session = Depends(get_db)):
             "learner": learner,
             "show_rsvp": show_rsvp,
             "rsvp_status": rsvp_status,
+            "rsvp_open": rsvp_open,
         })
 
     announcements = db.query(Announcement).filter_by(active=True).order_by(Announcement.created_at.desc()).all()
@@ -151,6 +150,7 @@ def my_team(request: Request, db: Session = Depends(get_db)):
         "TaskStatus": TaskStatus,
         "show_rsvp": show_rsvp,
         "rsvp_status": rsvp_status,
+        "rsvp_open": rsvp_open,
     })
 
 
@@ -159,10 +159,8 @@ def rsvp_graduation(request: Request, response: str = Form(...), db: Session = D
     learner = require_learner(request, db)
     if response not in ("yes", "no"):
         raise HTTPException(400)
-    if learner.rsvp_graduation is not None:
-        raise HTTPException(409, "Хариултаа аль хэдийн илгээсэн байна.")
     from datetime import date as _date
-    if _date.today() > _date(2026, 12, 18):
+    if _date.today() > _date(2026, 12, 21):
         raise HTTPException(410, "Төгсөлтийн баярын хариу өгөх хугацаа дууссан.")
     learner.rsvp_graduation = response
     learner.rsvp_graduation_at = datetime.utcnow()
